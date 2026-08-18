@@ -10,6 +10,7 @@ urlpatterns = [
     path('accounts/registro/', views.registro_view, name='registro'),
     path('accounts/', include('django.contrib.auth.urls')),
     path('app/', include('core.urls')),
+    path('api/', include('core.api_urls')),
     path('', lambda request: redirect('app/', permanent=False)),
 ]
 
