@@ -1,0 +1,160 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Gestión de Usuarios - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Gestión de Usuarios</h1>
+        <p class="text-gray-500 mt-1">Administra los accesos y genera enlaces de invitación.</p>
+    </div>
+    
+    <button id="btn-generar-invitacion" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2 px-6 rounded-xl transition-colors shadow-sm flex items-center gap-2">
+        <i class="ph ph-link text-xl"></i>
+        <span>Generar Enlace de Invitación</span>
+    </button>
+</div>
+
+<!-- Modal / Toast de Invitación Generada -->
+<div id="invitacion-modal" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-6 mb-6 shadow-sm">
+    <div class="flex items-start">
+        <i class="ph ph-check-circle text-3xl mr-4 text-emerald-500"></i>
+        <div class="flex-1">
+            <h3 class="font-bold text-lg mb-1">Enlace Generado Exitosamente</h3>
+            <p class="text-emerald-700 text-sm mb-3">Copia el siguiente enlace y envíalo al doctor. Solo se puede usar una vez.</p>
+            <div class="flex gap-2">
+                <input type="text" id="invitacion-link" readonly class="flex-1 bg-white border border-emerald-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <button id="btn-copiar" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-lg font-medium transition-colors">
+                    Copiar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-sm font-semibold">
+                    <th class="p-4 uppercase tracking-wider">Usuario / Profesional</th>
+                    <th class="p-4 uppercase tracking-wider">Contacto</th>
+                    <th class="p-4 uppercase tracking-wider">Rol / Centro</th>
+                    <th class="p-4 uppercase tracking-wider">Registro</th>
+                    <th class="p-4 uppercase tracking-wider text-center">Estado</th>
+                    <th class="p-4 uppercase tracking-wider text-right">Acción</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                {% for usuario in usuarios %}
+                <tr class="hover:bg-gray-50/50 transition-colors">
+                    <td class="p-4">
+                        <div class="font-semibold text-gray-800">
+                            {% if usuario.first_name %}{{ usuario.first_name }} {{ usuario.last_name }}{% else %}{{ usuario.username }}{% endif %}
+                        </div>
+                        <div class="text-xs text-brand-600 font-medium">{{ usuario.perfil.especialidad|default:"Sin especialidad" }}</div>
+                        <div class="text-xs text-gray-400 mt-1">@{{ usuario.username }}</div>
+                    </td>
+                    <td class="p-4">
+                        <div class="text-sm text-gray-600 flex items-center gap-1"><i class="ph ph-envelope-simple"></i> {{ usuario.email|default:"Sin correo" }}</div>
+                        <div class="text-sm text-gray-600 flex items-center gap-1 mt-1"><i class="ph ph-phone"></i> {{ usuario.perfil.telefono|default:"Sin teléfono" }}</div>
+                    </td>
+                    <td class="p-4">
+                        <div class="text-sm font-semibold text-gray-800">{{ usuario.perfil.get_rol_display|default:"Profesional" }}</div>
+                        <div class="text-xs text-gray-500 mt-1"><i class="ph ph-buildings"></i> {{ usuario.perfil.centro|default:"Independiente" }}</div>
+                    </td>
+                    <td class="p-4 text-gray-600">{{ usuario.date_joined|date:"d M Y, H:i" }}</td>
+                    <td class="p-4 text-center">
+                        {% if usuario.is_active %}
+                        <span id="estado-badge-{{ usuario.id }}" class="inline-block px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold uppercase">
+                            Activo
+                        </span>
+                        {% else %}
+                        <span id="estado-badge-{{ usuario.id }}" class="inline-block px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold uppercase">
+                            Inactivo
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="p-4 flex justify-end gap-2">
+                        {% if not usuario.is_superuser %}
+                        <a href="{% url 'admin_usuario_edit' usuario.id %}" class="px-4 py-2 rounded-lg font-medium text-sm transition-colors bg-blue-50 text-blue-600 hover:bg-blue-100 flex items-center gap-1">
+                            <i class="ph ph-pencil-simple"></i> Editar
+                        </a>
+                        <button data-url="{% url 'admin_toggle_usuario' usuario.id %}" onclick="toggleUsuario(this, {{ usuario.id }})" id="btn-toggle-{{ usuario.id }}" class="px-4 py-2 rounded-lg font-medium text-sm transition-colors {% if usuario.is_active %}bg-red-50 text-red-600 hover:bg-red-100{% else %}bg-emerald-50 text-emerald-600 hover:bg-emerald-100{% endif %}">
+                            {% if usuario.is_active %}Desactivar{% else %}Activar{% endif %}
+                        </button>
+                        {% else %}
+                        <span class="text-gray-400 text-sm italic py-2">Superadmin</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Generar Invitación
+    document.getElementById('btn-generar-invitacion').addEventListener('click', function() {
+        fetch("{% url 'admin_generar_invitacion' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                const protocol = window.location.protocol;
+                const host = '{{ host }}';
+                const link = `${protocol}//${host}/accounts/registro/?token=${data.token}`;
+                
+                document.getElementById('invitacion-link').value = link;
+                document.getElementById('invitacion-modal').classList.remove('hidden');
+            }
+        });
+    });
+
+    // Copiar enlace
+    document.getElementById('btn-copiar').addEventListener('click', function() {
+        const input = document.getElementById('invitacion-link');
+        input.select();
+        document.execCommand('copy');
+        this.innerText = '¡Copiado!';
+        setTimeout(() => { this.innerText = 'Copiar'; }, 2000);
+    });
+
+    // Toggle Usuario (Activar/Desactivar)
+    function toggleUsuario(btnElement, userId) {
+        const url = btnElement.getAttribute('data-url');
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                const badge = document.getElementById(`estado-badge-${userId}`);
+                const btn = document.getElementById(`btn-toggle-${userId}`);
+                
+                if (data.is_active) {
+                    badge.className = "inline-block px-3 py-1 bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold uppercase";
+                    badge.innerText = "ACTIVO";
+                    
+                    btn.className = "px-4 py-2 rounded-lg font-medium text-sm transition-colors bg-red-50 text-red-600 hover:bg-red-100";
+                    btn.innerText = "Desactivar";
+                } else {
+                    badge.className = "inline-block px-3 py-1 bg-red-100 text-red-700 rounded-full text-xs font-bold uppercase";
+                    badge.innerText = "INACTIVO";
+                    
+                    btn.className = "px-4 py-2 rounded-lg font-medium text-sm transition-colors bg-emerald-50 text-emerald-600 hover:bg-emerald-100";
+                    btn.innerText = "Activar";
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

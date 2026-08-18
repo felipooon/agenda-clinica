@@ -1,0 +1,72 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Configuración de Horario - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-3xl font-bold text-gray-800">Mi Horario de Atención</h1>
+    <p class="text-gray-500 mt-1">Configura los días y horas en los que estás disponible para agendar.</p>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-4xl">
+    <form method="POST">
+        {% csrf_token %}
+        
+        <div class="space-y-6">
+            {% for config_dia in configuraciones %}
+            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100">
+                <div class="flex items-center gap-4 w-1/4">
+                    <input type="checkbox" name="activo_{{ config_dia.valor }}" id="activo_{{ config_dia.valor }}" {% if config_dia.config and config_dia.config.activo %}checked{% endif %} class="w-5 h-5 text-brand-500 rounded focus:ring-brand-500">
+                    <label for="activo_{{ config_dia.valor }}" class="font-bold text-gray-800 w-24">{{ config_dia.nombre }}</label>
+                </div>
+                
+                <div class="flex flex-col gap-4 w-3/4">
+                    <div class="flex items-center gap-4">
+                        <div>
+                            <label class="text-xs text-gray-500 block mb-1">Inicio Jornada</label>
+                            <input type="time" name="inicio_{{ config_dia.valor }}" value="{{ config_dia.config.hora_inicio|time:'H:i'|default:'09:00' }}" class="bg-white border border-gray-200 rounded-lg p-2 focus:ring-brand-500 text-sm">
+                        </div>
+                        <span class="text-gray-400 mt-5">-</span>
+                        <div>
+                            <label class="text-xs text-gray-500 block mb-1">Fin Jornada</label>
+                            <input type="time" name="fin_{{ config_dia.valor }}" value="{{ config_dia.config.hora_fin|time:'H:i'|default:'18:00' }}" class="bg-white border border-gray-200 rounded-lg p-2 focus:ring-brand-500 text-sm">
+                        </div>
+                        <div class="ml-6">
+                            <label class="text-xs text-gray-500 block mb-1">Duración Sesión</label>
+                            <select name="duracion_{{ config_dia.valor }}" class="bg-white border border-gray-200 rounded-lg p-2 focus:ring-brand-500 text-sm w-32">
+                                <option value="15" {% if config_dia.config.duracion_minutos == 15 %}selected{% endif %}>15 min</option>
+                                <option value="30" {% if config_dia.config.duracion_minutos == 30 or not config_dia.config %}selected{% endif %}>30 min</option>
+                                <option value="45" {% if config_dia.config.duracion_minutos == 45 %}selected{% endif %}>45 min</option>
+                                <option value="60" {% if config_dia.config.duracion_minutos == 60 %}selected{% endif %}>1 hora</option>
+                                <option value="90" {% if config_dia.config.duracion_minutos == 90 %}selected{% endif %}>1.5 horas</option>
+                            </select>
+                        </div>
+                    </div>
+                    <!-- Bloque Descanso -->
+                    <div class="flex items-center gap-4 pt-3 border-t border-gray-200 border-dashed">
+                        <div>
+                            <label class="text-xs text-gray-400 block mb-1">Inicio Colación (Opcional)</label>
+                            <input type="time" name="inicio_descanso_{{ config_dia.valor }}" value="{{ config_dia.config.hora_inicio_descanso|time:'H:i'|default:'' }}" class="bg-white border border-gray-200 rounded-lg p-2 focus:ring-brand-500 text-sm text-gray-500">
+                        </div>
+                        <span class="text-gray-300 mt-5">-</span>
+                        <div>
+                            <label class="text-xs text-gray-400 block mb-1">Fin Colación (Opcional)</label>
+                            <input type="time" name="fin_descanso_{{ config_dia.valor }}" value="{{ config_dia.config.hora_fin_descanso|time:'H:i'|default:'' }}" class="bg-white border border-gray-200 rounded-lg p-2 focus:ring-brand-500 text-sm text-gray-500">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <div class="mt-8 flex justify-between items-center border-t border-gray-100 pt-6">
+            <a href="{% url 'portal_reserva' user.username %}" target="_blank" class="text-brand-500 hover:text-brand-700 font-semibold flex items-center">
+                <i class="ph ph-link text-xl mr-2"></i> Ver mi Portal de Autoreserva
+            </a>
+            <button type="submit" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 px-8 rounded-xl transition-colors shadow-sm">
+                Guardar Horarios
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

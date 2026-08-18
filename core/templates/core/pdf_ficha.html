@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Ficha Centro - {{ cliente.nombre }}</title>
+    <style>
+        @page {
+            size: letter portrait;
+            margin: 2cm;
+            @frame header_frame {
+                -pdf-frame-content: header_content;
+                left: 50pt; width: 512pt; top: 30pt; height: 40pt;
+            }
+            @frame footer_frame {
+                -pdf-frame-content: footer_content;
+                left: 50pt; width: 512pt; top: 742pt; height: 20pt;
+            }
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 11pt;
+            color: #333333;
+        }
+        h1, h2, h3 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .header h1 {
+            font-size: 18pt;
+            margin: 0;
+            color: #2980b9;
+        }
+        .patient-info {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 30px;
+        }
+        .patient-info table {
+            width: 100%;
+        }
+        .patient-info td {
+            padding: 5px;
+            vertical-align: top;
+        }
+        .patient-info .label {
+            font-weight: bold;
+            color: #495057;
+            width: 30%;
+        }
+        .history-entry {
+            margin-bottom: 25px;
+            page-break-inside: avoid;
+        }
+        .history-date {
+            font-size: 12pt;
+            font-weight: bold;
+            color: #fff;
+            background-color: #34495e;
+            padding: 5px 10px;
+            margin-bottom: 10px;
+        }
+        .soap-section {
+            margin-bottom: 10px;
+        }
+        .soap-title {
+            font-weight: bold;
+            color: #2980b9;
+            font-size: 10pt;
+            border-bottom: 1px solid #eee;
+            margin-bottom: 3px;
+        }
+        .soap-content {
+            padding-left: 10px;
+            text-align: justify;
+        }
+        .footer {
+            text-align: center;
+            font-size: 9pt;
+            color: #7f8c8d;
+            border-top: 1px solid #ddd;
+            padding-top: 5px;
+        }
+        .signature {
+            margin-top: 60px;
+            text-align: center;
+            width: 250px;
+            float: right;
+        }
+        .signature-line {
+            border-top: 1px solid #000;
+            padding-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="header_content">
+        <div class="header">
+            <h1>Centro - Ficha Evolutiva</h1>
+        </div>
+    </div>
+
+    <div id="footer_content">
+        <div class="footer">
+            Página <pdf:pagenumber> de <pdf:pagecount> - Generado el {% now "d/m/Y H:i" %}
+        </div>
+    </div>
+
+    <div class="patient-info">
+        <h2>Datos del Cliente</h2>
+        <table>
+            <tr>
+                <td class="label">Nombre Completo:</td>
+                <td>{{ cliente.nombre }}</td>
+                <td class="label">RUT:</td>
+                <td>{{ cliente.rut|default:"No registrado" }}</td>
+            </tr>
+            <tr>
+                <td class="label">F. de Nacimiento:</td>
+                <td>{{ cliente.fecha_nacimiento|date:"d/m/Y" }}</td>
+                <td class="label">Teléfono:</td>
+                <td>{{ cliente.telefono }}</td>
+            </tr>
+            <tr>
+                <td class="label">Correo Electrónico:</td>
+                <td colspan="3">{{ cliente.correo }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <h2>Ficha de Atenciones</h2>
+    {% for ficha in fichas %}
+    <div class="history-entry">
+        <div class="history-date">
+            Atención del {{ ficha.creado_en|date:"d M Y - H:i" }}
+        </div>
+        
+        {% if ficha.motivo_consulta %}
+        <div class="soap-section">
+            <div class="soap-title">S - Motivo de Consulta (Subjetivo)</div>
+            <div class="soap-content">{{ ficha.motivo_consulta|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+        
+        {% if ficha.evaluacion %}
+        <div class="soap-section">
+            <div class="soap-title">O - Evaluación (Objetivo)</div>
+            <div class="soap-content">{{ ficha.evaluacion|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+        
+        {% if ficha.diagnostico %}
+        <div class="soap-section">
+            <div class="soap-title">A - Diagnóstico (Assessment)</div>
+            <div class="soap-content">{{ ficha.diagnostico|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+        
+        {% if ficha.plan %}
+        <div class="soap-section">
+            <div class="soap-title">P - Plan de Tratamiento (Plan)</div>
+            <div class="soap-content">{{ ficha.plan|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+        
+        {% if ficha.comentario %}
+        <div class="soap-section">
+            <div class="soap-title">Notas Generales</div>
+            <div class="soap-content">{{ ficha.comentario|linebreaksbr }}</div>
+        </div>
+        {% endif %}
+    </div>
+    {% empty %}
+    <p>No hay registros de atenciones para este cliente.</p>
+    {% endfor %}
+
+    <div class="signature">
+        <div class="signature-line">
+            {{ profesional.get_full_name|default:profesional.username }}<br>
+            <small>Firma del Profesional</small>
+        </div>
+    </div>
+</body>
+</html>

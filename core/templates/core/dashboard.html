@@ -1,0 +1,206 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Dashboard - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-end">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Panel de Control</h1>
+        <p class="text-gray-500 mt-1">Resumen del mes actual</p>
+    </div>
+    <div class="flex gap-2">
+        <form method="post" action="{% url 'lanzar_recordatorios' %}" class="hidden md:block">
+            {% csrf_token %}
+            <button type="submit" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors shadow-sm flex items-center">
+                <i class="ph ph-paper-plane-tilt mr-2"></i> Enviar Recordatorios
+            </button>
+        </form>
+        <button class="hidden md:flex bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors shadow-sm items-center">
+            <i class="ph ph-download-simple mr-2"></i> Reporte
+        </button>
+    </div>
+</div>
+
+<!-- Tarjetas de Resumen -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    
+    <!-- Tarjeta 1: Nuevos Clientes -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between group hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div>
+            <p class="text-sm text-gray-500 font-semibold uppercase tracking-wider">Nuevos Clientes</p>
+            <p class="text-3xl font-black text-gray-800 mt-1">{{ clientes_nuevos }}</p>
+        </div>
+        <div class="h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-400 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-500/30 group-hover:rotate-12 transition-transform">
+            <i class="ph-fill ph-users text-2xl"></i>
+        </div>
+    </div>
+
+    <!-- Tarjeta 2: Citas del Mes -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between group hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div>
+            <p class="text-sm text-gray-500 font-semibold uppercase tracking-wider">Citas del Mes</p>
+            <p class="text-3xl font-black text-gray-800 mt-1">{{ total_citas }}</p>
+        </div>
+        <div class="h-14 w-14 rounded-2xl bg-gradient-to-br from-brand-400 to-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30 group-hover:rotate-12 transition-transform">
+            <i class="ph-fill ph-calendar-check text-2xl"></i>
+        </div>
+    </div>
+
+    <!-- Tarjeta 3: Tasa de Asistencia -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex items-center justify-between group hover:-translate-y-1 hover:shadow-md transition-all duration-300">
+        <div>
+            <p class="text-sm text-gray-500 font-semibold uppercase tracking-wider">Asistencia</p>
+            <p class="text-3xl font-black text-gray-800 mt-1">
+                {% if asistencias or no_asistencias %}
+                    {% widthratio asistencias asistencias|add:no_asistencias 100 %}%
+                {% else %}
+                    0%
+                {% endif %}
+            </p>
+        </div>
+        <div class="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30 group-hover:rotate-12 transition-transform">
+            <i class="ph-fill ph-trend-up text-2xl"></i>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Columna Principal: Gráfico (Ocupa 2 columnas en PC) -->
+    <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 p-6 flex flex-col">
+        <div class="flex justify-between items-center mb-6 border-b border-gray-50 pb-4">
+            <h3 class="text-lg font-bold text-gray-800 flex items-center">
+                <i class="ph-fill ph-chart-donut mr-2 text-brand-500"></i> Rendimiento de Asistencia
+            </h3>
+            <span class="text-xs font-semibold bg-brand-50 text-brand-600 px-3 py-1 rounded-full">Mes Actual</span>
+        </div>
+        
+        <div class="relative flex-grow min-h-[300px] flex items-center justify-center">
+            <!-- Capa central para mostrar porcentaje en medio del doughnut -->
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span class="text-gray-400 text-sm font-semibold">Total Eventos</span>
+                <span class="text-3xl font-black text-gray-800">{{ asistencias|add:no_asistencias }}</span>
+            </div>
+            <canvas id="asistenciaChart" class="max-h-[300px]"></canvas>
+        </div>
+    </div>
+    
+    <!-- Columna Secundaria: Cumpleaños y Acciones Rápidas (Ocupa 1 columna) -->
+    <div class="space-y-6">
+        
+        <!-- Acciones Rápidas -->
+        <div class="bg-gray-900 rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full blur-2xl -mr-10 -mt-10"></div>
+            <h3 class="text-lg font-bold mb-4 flex items-center relative z-10">
+                <i class="ph-fill ph-lightning mr-2 text-yellow-400"></i> Acceso Rápido
+            </h3>
+            <div class="space-y-3 relative z-10">
+                <a href="{% url 'evento_create' %}" class="flex items-center p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-colors border border-white/5">
+                    <div class="bg-white/20 p-2 rounded-lg mr-3"><i class="ph ph-calendar-plus text-lg"></i></div>
+                    <span class="font-medium text-sm">Agendar Cita</span>
+                </a>
+                <a href="{% url 'cliente_create' %}" class="flex items-center p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-colors border border-white/5">
+                    <div class="bg-white/20 p-2 rounded-lg mr-3"><i class="ph ph-user-plus text-lg"></i></div>
+                    <span class="font-medium text-sm">Nuevo Cliente</span>
+                </a>
+                <a href="{% url 'pago_create' %}" class="flex items-center p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-colors border border-white/5">
+                    <div class="bg-white/20 p-2 rounded-lg mr-3"><i class="ph ph-wallet text-lg"></i></div>
+                    <span class="font-medium text-sm">Registrar Pago</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Lista de Cumpleañeros (Más discreta y elegante) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+            <h3 class="text-md font-bold text-gray-800 mb-4 flex items-center">
+                <i class="ph-fill ph-gift mr-2 text-rose-500"></i> Cumpleaños Hoy
+            </h3>
+            
+            {% if lista_cumpleaneros %}
+            <ul class="space-y-3">
+                {% for cliente in lista_cumpleaneros %}
+                <li class="flex items-center justify-between p-3 rounded-xl border border-rose-100 bg-rose-50/30 hover:bg-rose-50 transition-colors">
+                    <div class="flex items-center">
+                        <div class="h-10 w-10 bg-gradient-to-br from-rose-400 to-rose-500 text-white rounded-full flex items-center justify-center font-bold mr-3 shadow-sm">
+                            {{ cliente.nombre.0|upper }}
+                        </div>
+                        <div>
+                            <p class="font-semibold text-gray-800 text-sm">{{ cliente.nombre }}</p>
+                            <p class="text-xs text-gray-500 flex items-center"><i class="ph-fill ph-whatsapp-logo text-green-500 mr-1"></i> {{ cliente.telefono }}</p>
+                        </div>
+                    </div>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="text-center py-6">
+                <div class="inline-flex h-12 w-12 rounded-full bg-gray-50 items-center justify-center mb-2">
+                    <i class="ph ph-calendar-blank text-gray-300 text-xl"></i>
+                </div>
+                <p class="text-sm text-gray-500 font-medium">Ningún cliente cumple años hoy.</p>
+            </div>
+            {% endif %}
+        </div>
+        
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('asistenciaChart').getContext('2d');
+        
+        // Datos inyectados desde Django
+        const asistencias = {{ asistencias|default:0 }};
+        const noAsistencias = {{ no_asistencias|default:0 }};
+        
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Asistió', 'No Asistió'],
+                datasets: [{
+                    data: [asistencias, noAsistencias],
+                    backgroundColor: [
+                        '#10b981', // Verde esmeralda (Asistió)
+                        '#f43f5e'  // Rosa vibrante (No Asistió)
+                    ],
+                    borderWidth: 0,
+                    hoverOffset: 8,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 25,
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            font: { 
+                                family: "'Inter', sans-serif",
+                                size: 13,
+                                weight: '600'
+                            },
+                            color: '#4b5563'
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(17, 24, 39, 0.9)',
+                        padding: 12,
+                        cornerRadius: 10,
+                        titleFont: { size: 14, family: "'Inter', sans-serif" },
+                        bodyFont: { size: 14, family: "'Inter', sans-serif" },
+                        displayColors: false
+                    }
+                },
+                cutout: '80%',
+            }
+        });
+    });
+</script>
+{% endblock %}

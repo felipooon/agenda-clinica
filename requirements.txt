@@ -1,0 +1,5 @@
+Django>=4.2,<5.0
+twilio==8.1.0
+icalendar==5.0.10
+python-dateutil==2.8.2
+xhtml2pdf==0.2.16

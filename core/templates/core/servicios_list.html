@@ -1,0 +1,60 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Mis Servicios - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Mis Servicios</h1>
+        <p class="text-gray-500 mt-1">Configura tu catálogo de servicios y precios base.</p>
+    </div>
+    
+    <a href="{% url 'servicio_create' %}" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2 px-6 rounded-xl transition-colors shadow-sm flex items-center gap-2">
+        <i class="ph ph-plus-circle text-xl"></i>
+        <span>Nuevo Servicio</span>
+    </a>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    {% if servicios %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+            <thead>
+                <tr class="bg-gray-50 border-b border-gray-100 text-gray-500 text-sm font-semibold">
+                    <th class="p-4 uppercase tracking-wider">Nombre del Servicio</th>
+                    <th class="p-4 uppercase tracking-wider">Precio Base</th>
+                    <th class="p-4 uppercase tracking-wider text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                {% for servicio in servicios %}
+                <tr class="hover:bg-gray-50/50 transition-colors">
+                    <td class="p-4 font-semibold text-gray-800">{{ servicio.nombre }}</td>
+                    <td class="p-4 text-emerald-600 font-semibold">${{ servicio.precio_base|floatformat:"0g" }}</td>
+                    <td class="p-4 flex justify-end gap-2">
+                        <a href="{% url 'servicio_edit' servicio.pk %}" class="p-2 text-brand-500 hover:bg-brand-50 rounded-lg transition-colors tooltip" title="Editar">
+                            <i class="ph ph-pencil-simple text-xl"></i>
+                        </a>
+                        <a href="{% url 'servicio_delete' servicio.pk %}" class="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors tooltip" title="Eliminar">
+                            <i class="ph ph-trash text-xl"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-12 text-center flex flex-col items-center">
+        <div class="w-16 h-16 bg-brand-50 text-brand-500 rounded-full flex items-center justify-center mb-4">
+            <i class="ph ph-list-dashes text-3xl"></i>
+        </div>
+        <h3 class="text-xl font-bold text-gray-800 mb-1">Aún no tienes servicios configurados</h3>
+        <p class="text-gray-500 max-w-md mx-auto mb-6">Crea tus primeros servicios para que aparezcan automáticamente al agendar una cita.</p>
+        <a href="{% url 'servicio_create' %}" class="bg-brand-50 text-brand-600 font-semibold py-2 px-6 rounded-xl hover:bg-brand-100 transition-colors">
+            Crear mi primer servicio
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

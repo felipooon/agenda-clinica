@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reservar Cita con {{ profesional.get_full_name|default:profesional.username }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0ea5e9', 600: '#0284c7' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+    
+    <div class="max-w-3xl mx-auto px-4 py-8 md:py-12">
+        
+        <!-- Tarjeta del Profesional -->
+        <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 md:p-8 mb-8 text-center">
+            <div class="w-24 h-24 mx-auto bg-brand-100 rounded-full flex items-center justify-center mb-4 text-brand-500">
+                <i class="ph-fill ph-user-md text-5xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900 mb-1">{{ profesional.get_full_name|default:profesional.username }}</h1>
+            <p class="text-brand-600 font-medium mb-4">{{ profesional.perfil.especialidad|default:"Especialista" }}</p>
+            <p class="text-gray-500 text-sm">Agenda tu cita de forma rápida y sencilla. Selecciona el servicio y la fecha que más te acomode.</p>
+        </div>
+        
+        {% if messages %}
+        <div class="mb-8">
+            {% for message in messages %}
+            <div class="p-4 rounded-xl {% if message.tags == 'success' %}bg-green-50 text-green-800 border border-green-200{% else %}bg-blue-50 text-blue-800 border border-blue-200{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <form method="POST" id="formReserva" class="space-y-8">
+            {% csrf_token %}
+            
+            <!-- 1. Selección de Servicio -->
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 md:p-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                    <span class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center mr-3 text-sm">1</span>
+                    ¿Qué servicio necesitas?
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {% for servicio in servicios %}
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="servicio" value="{{ servicio.id }}" class="peer sr-only" required>
+                        <div class="p-4 rounded-xl border-2 border-gray-100 hover:border-brand-200 peer-checked:border-brand-500 peer-checked:bg-brand-50 transition-all">
+                            <h3 class="font-bold text-gray-900">{{ servicio.nombre }}</h3>
+                            <p class="text-brand-600 font-semibold mt-2">${{ servicio.precio_base|floatformat:"0g" }}</p>
+                        </div>
+                    </label>
+                    {% empty %}
+                    <p class="text-gray-500 col-span-2">Este profesional aún no tiene servicios registrados.</p>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- 2. Fecha y Hora -->
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 md:p-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                    <span class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center mr-3 text-sm">2</span>
+                    ¿Cuándo te acomoda?
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Calendario (input type date normal para MVP) -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Selecciona un Día</label>
+                        <input type="date" id="fechaSeleccionada" name="fecha" required class="w-full bg-gray-50 border border-gray-200 rounded-xl p-4 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-gray-700 font-medium">
+                    </div>
+                    
+                    <!-- Bloques de Hora -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Horas Disponibles</label>
+                        
+                        <div id="loadingHoras" class="hidden text-gray-400 text-sm py-4">Buscando disponibilidad...</div>
+                        
+                        <div id="contenedorHoras" class="grid grid-cols-3 gap-3">
+                            <p class="text-gray-500 text-sm col-span-3 py-2 italic">Primero selecciona una fecha.</p>
+                        </div>
+                        
+                        <!-- Input oculto para guardar la hora seleccionada -->
+                        <input type="hidden" name="hora" id="horaSeleccionadaInput" required>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 3. Datos del Cliente -->
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 md:p-8">
+                <h2 class="text-xl font-bold text-gray-900 mb-6 flex items-center">
+                    <span class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center mr-3 text-sm">3</span>
+                    Tus Datos
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">RUT</label>
+                        <input type="text" name="rut" placeholder="Ej: 12.345.678-9" required class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Nombre Completo</label>
+                        <input type="text" name="nombre" required class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Correo Electrónico</label>
+                        <input type="email" name="correo" required class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">Teléfono / WhatsApp</label>
+                        <input type="text" name="telefono" required class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand-500">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Botón Final -->
+            <div class="text-center pt-4">
+                <button type="submit" id="btnAgendar" class="bg-brand-500 hover:bg-brand-600 text-white font-bold text-lg py-4 px-12 rounded-2xl transition-colors shadow-lg disabled:opacity-50 disabled:cursor-not-allowed">
+                    Confirmar Reserva
+                </button>
+            </div>
+            
+        </form>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const fechaInput = document.getElementById('fechaSeleccionada');
+            const contenedorHoras = document.getElementById('contenedorHoras');
+            const horaInput = document.getElementById('horaSeleccionadaInput');
+            const loadingHoras = document.getElementById('loadingHoras');
+            
+            // Establecer fecha mínima como hoy (hora local)
+            const hoy = new Date();
+            const offset = hoy.getTimezoneOffset();
+            const localDate = new Date(hoy.getTime() - (offset * 60 * 1000));
+            const hoyStr = localDate.toISOString().split('T')[0];
+            fechaInput.min = hoyStr;
+            
+            fechaInput.addEventListener('change', function() {
+                const fecha = this.value;
+                if (!fecha) return;
+                
+                contenedorHoras.innerHTML = '';
+                loadingHoras.classList.remove('hidden');
+                horaInput.value = ''; // Resetear hora
+                
+                fetch("{% url 'api_bloques_disponibles' profesional.username %}?fecha=" + fecha)
+                    .then(response => response.json())
+                    .then(data => {
+                        loadingHoras.classList.add('hidden');
+                        
+                        if (data.bloques && data.bloques.length > 0) {
+                            data.bloques.forEach(hora => {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'hora-btn py-2 px-4 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:border-brand-500 hover:text-brand-500 transition-colors bg-white';
+                                btn.textContent = hora;
+                                
+                                btn.addEventListener('click', function() {
+                                    // Deseleccionar otros
+                                    document.querySelectorAll('.hora-btn').forEach(b => {
+                                        b.classList.remove('bg-brand-500', 'text-white', 'border-brand-500');
+                                        b.classList.add('text-gray-700', 'bg-white', 'border-gray-200');
+                                    });
+                                    // Seleccionar este
+                                    this.classList.remove('text-gray-700', 'bg-white', 'border-gray-200');
+                                    this.classList.add('bg-brand-500', 'text-white', 'border-brand-500');
+                                    horaInput.value = hora;
+                                });
+                                
+                                contenedorHoras.appendChild(btn);
+                            });
+                        } else {
+                            contenedorHoras.innerHTML = '<p class="text-red-500 text-sm col-span-3 py-2 font-medium">No hay horas disponibles para este día.</p>';
+                        }
+                    })
+                    .catch(err => {
+                        loadingHoras.classList.add('hidden');
+                        contenedorHoras.innerHTML = '<p class="text-red-500 text-sm col-span-3 py-2">Error al cargar disponibilidad.</p>';
+                    });
+            });
+            
+            // Validación extra antes de enviar
+            document.getElementById('formReserva').addEventListener('submit', function(e) {
+                if (!horaInput.value) {
+                    e.preventDefault();
+                    alert('Por favor, selecciona una hora para tu cita.');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

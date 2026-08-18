@@ -1,0 +1,79 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Clientes - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-end">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Directorio de Clientes</h1>
+        <p class="text-gray-500 mt-1">Gestiona los expedientes de tus clientes</p>
+    </div>
+    <a href="{% url 'cliente_create' %}" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors shadow-sm flex items-center">
+        <i class="ph ph-plus mr-2"></i> Nuevo
+    </a>
+</div>
+
+<!-- Buscador -->
+<div class="mb-6">
+    <form method="GET" class="flex gap-2">
+        <div class="relative flex-grow">
+            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <i class="ph ph-magnifying-glass text-gray-400 text-lg"></i>
+            </div>
+            <input type="text" name="q" value="{{ query|default:'' }}" placeholder="Buscar por nombre, correo o teléfono..." 
+                   class="w-full bg-white border border-gray-200 rounded-xl py-2.5 pl-10 pr-4 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-sm transition-shadow">
+        </div>
+        <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2.5 px-6 rounded-xl transition-colors shadow-sm whitespace-nowrap">
+            Buscar
+        </button>
+        {% if query %}
+        <a href="{% url 'clientes_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2.5 px-6 rounded-xl transition-colors shadow-sm whitespace-nowrap">
+            Limpiar
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 overflow-x-auto">
+    {% if clientes %}
+    <table class="min-w-full text-left">
+        <thead>
+            <tr class="text-gray-400 border-b border-gray-100">
+                <th class="pb-3 font-semibold">Nombre</th>
+                <th class="pb-3 font-semibold">RUT</th>
+                <th class="pb-3 font-semibold">Teléfono</th>
+                <th class="pb-3 font-semibold">Correo</th>
+                <th class="pb-3 font-semibold text-right">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cliente in clientes %}
+            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors group">
+                <td class="py-4 font-medium text-gray-800">{{ cliente.nombre }}</td>
+                <td class="py-4 text-gray-500">{{ cliente.rut|default:"-" }}</td>
+                <td class="py-4 text-gray-500 flex items-center gap-2">
+                    {{ cliente.telefono }}
+                    <a href="https://wa.me/{{ cliente.telefono|cut:' ' }}?text=Hola%20{{ cliente.nombre|urlencode }},%20te%20contactamos%20desde%20la%20centro." target="_blank" class="bg-green-100 hover:bg-green-200 text-green-700 p-1 rounded-lg transition-colors" title="Enviar WhatsApp">
+                        <i class="ph-fill ph-whatsapp-logo text-sm"></i>
+                    </a>
+                </td>
+                <td class="py-4 text-gray-500">{{ cliente.correo }}</td>
+                <td class="py-4 text-right">
+                    <a href="{% url 'cliente_detail' cliente.id %}" class="text-brand-500 hover:text-brand-700 font-semibold text-sm mr-3">Ver Perfil</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-10">
+        <i class="ph ph-users text-4xl text-gray-300 mb-3"></i>
+        {% if query %}
+        <p class="text-gray-500">No se encontraron clientes que coincidan con "{{ query }}".</p>
+        {% else %}
+        <p class="text-gray-500">Aún no tienes clientes registrados.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

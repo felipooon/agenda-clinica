@@ -1,0 +1,263 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Calendario - Agenda Centro{% endblock %}
+
+{% block extra_head %}
+<!-- FullCalendar CSS -->
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
+<style>
+    /* Estilos para adaptar FullCalendar a Tailwind y nuestro tema Mobile-First */
+    .fc { font-family: inherit; }
+    .fc-theme-standard .fc-scrollgrid { border-color: #f3f4f6; }
+    .fc-theme-standard th { background-color: #f9fafb; padding: 12px 0; border-color: #f3f4f6; color: #4b5563; font-weight: 600;}
+    .fc-daygrid-day { transition: background-color 0.2s; }
+    .fc-daygrid-day:hover { background-color: #f0fdfa; }
+    .fc-event {
+        border-radius: 6px;
+        border: none;
+        padding: 2px 4px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        cursor: pointer;
+        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    }
+    .fc-toolbar-title { font-size: 1.25rem !important; font-weight: 700 !important; color: #1f2937; }
+    .fc-button-primary {
+        background-color: #14b8a6 !important;
+        border-color: #14b8a6 !important;
+        text-transform: capitalize;
+        border-radius: 0.5rem !important;
+        font-weight: 600 !important;
+    }
+    .fc-button-primary:hover { background-color: #0d9488 !important; border-color: #0d9488 !important; }
+    .fc-button-active { background-color: #0f766e !important; }
+    
+    /* Adaptación móvil del header del calendario */
+    @media (max-width: 640px) {
+        .fc-header-toolbar { flex-direction: column; gap: 10px; }
+        .fc-toolbar-title { font-size: 1.1rem !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Mi Agenda</h1>
+        <p class="text-gray-500 mt-1">Gestiona y reprograma las citas fácilmente</p>
+    </div>
+    
+    <div class="flex items-center gap-3 w-full md:w-auto">
+        {% if es_recepcionista and profesionales %}
+        <select id="filtroProfesional" class="bg-white border border-gray-200 rounded-xl p-2.5 focus:outline-none focus:border-brand-500 shadow-sm text-sm font-medium text-gray-700 w-full md:w-48">
+            <option value="">Todos los Profesionales</option>
+            {% for prof in profesionales %}
+            <option value="{{ prof.id }}">{{ prof.get_full_name|default:prof.username }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        
+        <a href="{% url 'evento_create' %}" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2.5 px-4 rounded-xl transition-colors shadow-sm flex items-center justify-center w-full md:w-auto whitespace-nowrap">
+            <i class="ph ph-plus-circle mr-2"></i> Nueva Cita
+        </a>
+    </div>
+</div>
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 md:p-6 w-full max-w-full overflow-hidden">
+    <div id="calendar" class="w-full"></div>
+</div>
+
+<!-- Modal para confirmar acciones o ver detalles -->
+<div id="toast" class="fixed top-5 right-5 bg-green-500 text-white px-6 py-3 rounded-xl shadow-lg transform transition-transform duration-300 translate-y-[-150%] opacity-0 z-50 flex items-center">
+    <i class="ph-fill ph-check-circle text-xl mr-2"></i>
+    <span id="toast-msg">Evento actualizado correctamente</span>
+</div>
+
+<!-- Modal interactivo para Editar Estado de Cita -->
+<div id="eventModal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden z-[60] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden transform transition-all">
+        <div class="p-6">
+            <h3 class="text-2xl font-bold text-gray-800 mb-1" id="modalTitle">Detalle de Cita</h3>
+            <p class="text-gray-500 mb-6" id="modalTime">Horario</p>
+            
+            <p class="font-semibold text-gray-700 mb-2">Cambiar Estado:</p>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <button onclick="cambiarEstado('Confirmada')" class="bg-green-100 hover:bg-green-200 text-green-700 font-semibold py-2 rounded-xl transition-colors">Confirmar</button>
+                <button onclick="cambiarEstado('Rechazada')" class="bg-red-100 hover:bg-red-200 text-red-700 font-semibold py-2 rounded-xl transition-colors">Rechazar</button>
+                <button onclick="cambiarEstado('Asistio')" class="bg-purple-100 hover:bg-purple-200 text-purple-700 font-semibold py-2 rounded-xl transition-colors">Asistió</button>
+                <button onclick="cambiarEstado('No Asistio')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2 rounded-xl transition-colors">No Asistió</button>
+            </div>
+            
+            <button onclick="closeModal()" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 rounded-xl transition-colors">
+                Cerrar
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- FullCalendar JS -->
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/es.js'></script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var calendarEl = document.getElementById('calendar');
+        var toast = document.getElementById('toast');
+        var toastMsg = document.getElementById('toast-msg');
+
+        function showToast(message, isError=false) {
+            toastMsg.textContent = message;
+            if(isError){
+                toast.classList.replace('bg-green-500', 'bg-red-500');
+            } else {
+                toast.classList.replace('bg-red-500', 'bg-green-500');
+            }
+            toast.classList.remove('translate-y-[-150%]', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-[-150%]', 'opacity-0');
+            }, 3000);
+        }
+
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+            locale: 'es',
+            initialView: window.innerWidth < 768 ? 'timeGridDay' : 'timeGridWeek',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            buttonText: {
+                today: 'Hoy',
+                month: 'Mes',
+                week: 'Semana',
+                day: 'Día'
+            },
+            height: 'auto',
+            navLinks: true,
+            editable: true,
+            selectable: true,
+            nowIndicator: true,
+            slotMinTime: '08:00:00',
+            slotMaxTime: '21:00:00',
+            allDaySlot: false,
+            events: function(info, successCallback, failureCallback) {
+                let url = "{% url 'api_eventos' %}";
+                const filtroSelect = document.getElementById('filtroProfesional');
+                if (filtroSelect && filtroSelect.value) {
+                    url += (url.includes('?') ? '&' : '?') + 'profesional_id=' + filtroSelect.value;
+                }
+                
+                fetch(url)
+                    .then(response => response.json())
+                    .then(data => successCallback(data))
+                    .catch(error => failureCallback(error));
+            },
+            
+            eventClick: function(info) {
+                abrirModal(info.event);
+            },
+            
+            select: function(info) {
+                // info.startStr contains the date/time selected in ISO format
+                window.location.href = "{% url 'evento_create' %}?inicio=" + info.startStr;
+            },
+            
+            eventDrop: function(info) {
+                actualizarEvento(info.event, info.revert);
+            },
+            
+            eventResize: function(info) {
+                actualizarEvento(info.event, info.revert);
+            }
+        });
+
+        calendar.render();
+
+        const filtroSelect = document.getElementById('filtroProfesional');
+        if (filtroSelect) {
+            filtroSelect.addEventListener('change', function() {
+                calendar.refetchEvents();
+            });
+        }
+
+        function actualizarEvento(event, revertFunc) {
+            const data = {
+                id: event.id,
+                start: event.start.toISOString(),
+                end: event.end ? event.end.toISOString() : null
+            };
+
+            fetch('{% url "actualizar_evento" %}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    // No usamos CSRF token manual porque decoramos la vista con @csrf_exempt
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    showToast(data.message || 'Cita reprogramada con éxito');
+                } else {
+                    showToast(data.message || 'Error al reprogramar', true);
+                    if (revertFunc) revertFunc(); // Deshace el movimiento visual si el servidor falla
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('Error de conexión', true);
+                if (revertFunc) revertFunc();
+            });
+        }
+
+        // Lógica del Modal
+        let eventoActual = null;
+        
+        function abrirModal(event) {
+            eventoActual = event;
+            document.getElementById('modalTitle').textContent = event.title;
+            
+            const startStr = event.start.toLocaleString('es-ES', { weekday: 'long', month: 'short', day: 'numeric', hour: '2-digit', minute:'2-digit' });
+            document.getElementById('modalTime').textContent = startStr;
+            
+            document.getElementById('eventModal').classList.remove('hidden');
+        }
+
+        window.closeModal = function() {
+            document.getElementById('eventModal').classList.add('hidden');
+            eventoActual = null;
+        }
+
+        window.cambiarEstado = function(nuevoEstado) {
+            if(!eventoActual) return;
+            
+            // Reemplazar la URL base dinámicamente con el ID real
+            const urlBase = "{% url 'cambiar_estado_evento' 999999 %}".replace('999999', eventoActual.id);
+            
+            fetch(urlBase, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({estado: nuevoEstado})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    showToast('Estado actualizado a: ' + nuevoEstado);
+                    closeModal();
+                    calendar.refetchEvents(); // Recargar colores desde el servidor
+                } else {
+                    showToast('Error al actualizar', true);
+                }
+            })
+            .catch(error => {
+                showToast('Error de conexión', true);
+            });
+        }
+    });
+</script>
+{% endblock %}

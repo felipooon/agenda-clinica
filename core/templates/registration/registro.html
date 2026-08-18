@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro - Agenda Centro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: { brand: { 50: '#f0f9ff', 100: '#e0f2fe', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1', 900: '#0c4a6e' } }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-gray-100 p-8 text-center relative overflow-hidden">
+        <!-- Decoración de fondo -->
+        <div class="absolute -top-24 -right-24 w-48 h-48 bg-brand-50 rounded-full blur-3xl opacity-60 pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-emerald-50 rounded-full blur-3xl opacity-60 pointer-events-none"></div>
+
+        <div class="relative z-10">
+            <div class="h-16 w-16 bg-gradient-to-br from-brand-500 to-brand-700 text-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg shadow-brand-500/30">
+                <i class="ph-fill ph-user-plus text-3xl"></i>
+            </div>
+            
+            <h1 class="text-2xl font-bold text-gray-800">Crea tu Consultorio Virtual</h1>
+            <p class="text-gray-500 text-sm mt-1 mb-8">Regístrate para administrar tus clientes y citas</p>
+
+            <form method="POST" action="{% url 'registro' %}?token={{ token }}" class="text-left">
+                {% csrf_token %}
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {% for field in form %}
+                    <div>
+                        <label for="{{ field.id_for_label }}" class="block text-sm font-semibold text-gray-700 mb-1">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}
+                        <p class="text-red-500 text-xs mt-1">{{ field.errors.0 }}</p>
+                    {% endif %}
+                    {% if field.help_text %}
+                        <p class="text-gray-400 text-xs mt-1">{{ field.help_text }}</p>
+                    {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <button type="submit" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-lg shadow-brand-500/20 hover:shadow-brand-500/40 mt-8">
+                    Crear Cuenta
+                </button>
+            </form>
+            
+            <div class="mt-6 text-sm text-gray-500">
+                ¿Ya tienes una cuenta? <a href="{% url 'login' %}" class="text-brand-600 font-semibold hover:underline">Inicia Sesión</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estilo para los inputs del formulario de Django generados automáticamente -->
+    <style>
+        input[type="text"], input[type="password"], input[type="email"] {
+            width: 100%;
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+        input[type="text"]:focus, input[type="password"]:focus, input[type="email"]:focus {
+            border-color: #0ea5e9;
+            box-shadow: 0 0 0 1px #0ea5e9;
+        }
+    </style>
+</body>
+</html>

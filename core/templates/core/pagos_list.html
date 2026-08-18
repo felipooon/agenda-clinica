@@ -1,0 +1,126 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Pagos - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex justify-between items-end">
+    <div>
+        <h1 class="text-3xl font-bold text-gray-800">Estado de Pagos</h1>
+        <p class="text-gray-500 mt-1">Lleva el control de los ingresos de la centro</p>
+    </div>
+    <div class="flex gap-3">
+        <a href="{% url 'exportar_pagos_csv' %}?fecha_inicio={{ fecha_inicio|default:'' }}&fecha_fin={{ fecha_fin|default:'' }}" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors shadow-sm flex items-center">
+            <i class="ph ph-file-csv mr-2"></i> Descargar Excel
+        </a>
+        <a href="{% url 'pago_create' %}" class="bg-brand-500 hover:bg-brand-600 text-white font-semibold py-2 px-4 rounded-xl transition-colors shadow-sm flex items-center">
+            <i class="ph ph-plus mr-2"></i> Nuevo Pago
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
+    <form method="GET" class="flex flex-col md:flex-row items-end gap-4">
+        <div class="w-full md:w-auto">
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Desde</label>
+            <input type="date" name="fecha_inicio" value="{{ fecha_inicio|default:'' }}" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 focus:outline-none focus:border-brand-500 text-sm">
+        </div>
+        <div class="w-full md:w-auto">
+            <label class="block text-xs font-semibold text-gray-500 mb-1">Hasta</label>
+            <input type="date" name="fecha_fin" value="{{ fecha_fin|default:'' }}" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 focus:outline-none focus:border-brand-500 text-sm">
+        </div>
+        <div class="w-full md:w-auto flex gap-2">
+            <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2 px-4 rounded-xl transition-colors text-sm">Filtrar</button>
+            <a href="{% url 'pagos_list' %}" class="bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2 px-4 rounded-xl transition-colors text-sm">Limpiar</a>
+        </div>
+    </form>
+</div>
+
+
+<div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 overflow-x-auto">
+    {% if pagos %}
+    <table class="min-w-full text-left">
+        <thead>
+            <tr class="text-gray-400 border-b border-gray-100">
+                <th class="pb-3 font-semibold">Cliente</th>
+                <th class="pb-3 font-semibold">Fecha de Cita</th>
+                <th class="pb-3 font-semibold">Fecha de Pago</th>
+                <th class="pb-3 font-semibold">Monto</th>
+                <th class="pb-3 font-semibold">Estado</th>
+                <th class="pb-3 font-semibold text-right">Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for pago in pagos %}
+            <tr class="border-b border-gray-50 hover:bg-gray-50 transition-colors group">
+                <td class="py-4 font-medium text-gray-800">{{ pago.cliente.nombre }}</td>
+                <td class="py-4 text-gray-500">
+                    {% if pago.evento %}
+                        {{ pago.evento.inicio|date:"d M Y H:i" }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td class="py-4 text-gray-500">{{ pago.fecha_pago|date:"d M Y H:i"|default:"-" }}</td>
+                <td class="py-4 font-bold text-gray-800">${{ pago.monto|floatformat:"0g" }}</td>
+                <td class="py-4">
+                    {% if pago.estado == 'Pagado' %}
+                        <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold inline-block min-w-[80px] text-center" id="badge-{{ pago.id }}">Pagado</span>
+                    {% else %}
+                        <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-sm font-semibold inline-block min-w-[80px] text-center" id="badge-{{ pago.id }}">Pendiente</span>
+                    {% endif %}
+                </td>
+                <td class="py-4 text-right">
+                    {% if pago.estado != 'Pagado' %}
+                    <button onclick="marcarPagado({{ pago.id }})" id="btn-{{ pago.id }}" class="text-brand-500 hover:text-brand-700 font-semibold text-sm">
+                        <i class="ph ph-check-circle align-middle text-lg"></i> Marcar Pagado
+                    </button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="text-center py-10">
+        <i class="ph ph-wallet text-4xl text-gray-300 mb-3"></i>
+        <p class="text-gray-500">No hay registros de pagos aún.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function marcarPagado(pagoId) {
+        if(!confirm('¿Estás seguro de marcar este pago como completado?')) return;
+        
+        const urlBase = "{% url 'marcar_pagado' 999999 %}".replace('999999', pagoId);
+        
+        fetch(urlBase, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'success') {
+                // Actualizar UI
+                const badge = document.getElementById('badge-' + pagoId);
+                badge.textContent = 'Pagado';
+                badge.className = 'bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold inline-block min-w-[80px] text-center';
+                
+                const btn = document.getElementById('btn-' + pagoId);
+                if(btn) btn.style.display = 'none';
+            } else {
+                alert('Hubo un error al marcar el pago.');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Error de conexión.');
+        });
+    }
+</script>
+{% endblock %}

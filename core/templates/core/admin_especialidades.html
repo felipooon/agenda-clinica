@@ -1,0 +1,104 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Especialidades - Agenda Centro{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="mb-6 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-bold text-gray-800">Especialidades</h1>
+            <p class="text-gray-500 mt-1">Gestiona las opciones de especialidad para los profesionales.</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Formulario para agregar nueva -->
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 p-6">
+                <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Nueva Especialidad</h3>
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label class="block text-sm font-semibold text-gray-700 mb-1">Nombre</label>
+                        <input type="text" name="nombre" required placeholder="Ej. Kinesiología" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-3 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500">
+                    </div>
+                    <button type="submit" class="w-full bg-brand-500 hover:bg-brand-600 text-white font-semibold py-3 px-4 rounded-xl transition-all shadow-sm flex items-center justify-center">
+                        <i class="ph ph-plus-circle mr-2"></i> Añadir Especialidad
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Lista de Especialidades -->
+        <div class="lg:col-span-2">
+            <div class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50/50 border-b border-gray-100">
+                            <th class="p-4 text-xs font-bold text-gray-400 uppercase tracking-wider">Especialidad</th>
+                            <th class="p-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-center">Usuarios</th>
+                            <th class="p-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        {% for esp in especialidades %}
+                        <tr class="hover:bg-gray-50 transition-colors group" id="esp-row-{{ esp.id }}">
+                            <td class="p-4">
+                                <span class="font-medium text-gray-800">{{ esp.nombre }}</span>
+                            </td>
+                            <td class="p-4 text-center">
+                                <span class="bg-brand-50 text-brand-700 py-1 px-3 rounded-full text-xs font-semibold">{{ esp.perfiles.count }}</span>
+                            </td>
+                            <td class="p-4 flex justify-end">
+                                <button onclick="eliminarEspecialidad({{ esp.id }}, '{{ esp.nombre|escapejs }}', {{ esp.perfiles.count }})" class="text-gray-400 hover:text-red-500 transition-colors p-2" title="Eliminar">
+                                    <i class="ph ph-trash text-xl"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="p-8 text-center text-gray-500">
+                                No hay especialidades registradas. Usa el panel izquierdo para añadir una.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function eliminarEspecialidad(id, nombre, count) {
+        if(count > 0) {
+            alert(`No puedes eliminar la especialidad "${nombre}" porque hay ${count} usuarios que la están utilizando.`);
+            return;
+        }
+
+        if(confirm(`¿Estás seguro de que deseas eliminar la especialidad "${nombre}"?`)) {
+            fetch(`/admin-especialidades/${id}/eliminar/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}',
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if(data.status === 'success') {
+                    document.getElementById(`esp-row-${id}`).remove();
+                } else {
+                    alert("Error al eliminar la especialidad.");
+                }
+            })
+            .catch(error => {
+                console.error("Error:", error);
+                alert("Ocurrió un error.");
+            });
+        }
+    }
+</script>
+{% endblock %}
